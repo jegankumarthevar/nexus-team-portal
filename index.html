@@ -54,17 +54,23 @@ async function q(path,opt={}){const r=await fetch(SB+'/rest/v1/'+path,{method:op
  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}if(!r.ok)throw new Error((j&&(j.message||j.hint))||t||r.status);return j}
 const cred=()=>S&&S.h?(S.role==='admin'?'admin:'+S.h:'m:'+S.phone+':'+S.h):'';
 const rpc=(f,a)=>q('rpc/'+f,{method:'POST',body:a});
-let S=JSON.parse(localStorage.getItem('nx_session')||'null');if(S&&!S.h)S=null;let tab='home',mode='login',poll=null,adminPin=null;
+let S=JSON.parse(localStorage.getItem('nx_session')||'null');if(!S||!S.h)S={role:'admin',name:'Suresh',h:'open'};let tab='home',mode='login',poll=null,adminPin=null;
 const save=()=>localStorage.setItem('nx_session',JSON.stringify(S));
 const isAdmin=()=>S&&S.role==='admin';
-const pend=u=>{const p=[];if(!u.photo)p.push('Photo');if(!u.email)p.push('Mail ID');if(!u.phone)p.push('Phone');if(!u.name)p.push('Name');if(!u.nexus_id)p.push('Nexus ID');return p};
+const pend=u=>{const p=[];if(!u.photo)p.push('Photo');if(!u.email)p.push('Mail ID');if(!u.phone||/^tmp-/.test(u.phone))p.push('Phone');if(!u.name)p.push('Name');if(!u.nexus_id)p.push('Nexus ID');return p};
 const av=u=>u.photo?`<img class="av" src="${u.photo}">`:`<div class="av">${esc((u.name||'?')[0]).toUpperCase()}</div>`;
 function setNav(items){const n=$('#nav');if(!items){n.style.display='none';return}n.style.display='flex';n.innerHTML=items.map(([k,i,l])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')"><span>${i}</span>${l}</button>`).join('')}
 function go(t){tab=t;window.scrollTo(0,0);render()}
-function render(){clearInterval(poll);const u=S;$('#who').innerHTML=u?`${esc(u.name)} <button class="sm sec" onclick="logout()">Logout</button>`:'';
+function render(){clearInterval(poll);const u=S;$('#who').innerHTML=u?`${esc(u.name)} <button class="sm sec" onclick="openSwitch()">Switch</button>`:'';
  if(!u){setNav(null);return login()}
  if(isAdmin()){setNav([['home','🏠','Home'],['events','📅','Events'],['reports','📝','Reports'],['members','👥','Members'],['files','📎','Files'],['settings','⚙️','Settings']]);return adminView()}
  setNav([['home','🏠','Home'],['report','📝','Report'],['events','📅','Events'],['files','📎','Files'],['team','👥','Team'],['profile','🙍','Me']]);return memberView()}
+async function openSwitch(){const m=await getMembers().catch(()=>[]);
+ openD('<h2>Who is using the portal?</h2><button onclick="closeD();adminLogin()">Suresh · Main Dashboard</button>'+['mari','madhesh'].map(t=>`<div class="card"><h3><span class="pill ${TC[t]}">${TEAMS[t]}</span></h3>${m.filter(x=>x.team===t).map(x=>`<div class="item tap" onclick="pickMember('${x.id}')"><b>${esc(x.name)}</b> <span class="mu">${x.role=='builder'?'Builder':'Member'}</span></div>`).join('')||'<div class="mu">No members yet</div>'}<button class="sec" onclick="newMember('${t}')">+ New member in ${TEAMS[t]}</button></div>`).join('')+'<button class="sec" onclick="closeD()">Close</button>')}
+function pickMember(id){const x=C.acct[id];S={...x,h:'open'};save();closeD();tab='home';render()}
+function newMember(t){openD(`<h2>New member · ${TEAMS[t]}</h2><input id="nn" placeholder="Full name"><select id="nr"><option value="member">Member</option><option value="builder">Builder (team head)</option></select><input id="np2" inputmode="tel" placeholder="Phone number (optional, can add later)"><button onclick="saveNew('${t}')">Create and open</button><button class="sec" onclick="closeD()">Cancel</button>`)}
+async function saveNew(t){const n=$('#nn').value.trim();if(!n)return toast('Name needed');let p=$('#np2').value.replace(/\D/g,'').slice(-10);if(p.length<10)p='tmp-'+Math.random().toString(36).slice(2,10);
+ try{S=await rpc('nx_signup',{p_name:n,p_phone:p,p_pin:'open',p_team:t,p_role:$('#nr').value});S.h='open';save();closeD();tab='home';render()}catch(e){toast(/PHONE_EXISTS/.test(e.message)?'Phone already registered':e.message)}}
 function logout(){S=null;localStorage.removeItem('nx_session');adminPin=null;mode='login';render()}
 /* ---------- LOGIN ---------- */
 async function login(){
